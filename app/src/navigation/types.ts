@@ -14,6 +14,7 @@ export type HomeStackParamList = {
   TaskDetail: { id: string };
   PostTask: undefined;
   UserProfile: { userId: string };
+  Notifications: undefined;
 };
 
 export type SwapsStackParamList = {
@@ -41,9 +42,15 @@ export type ProfileStackParamList = {
   UserProfile: { userId: string };
 };
 
+export type SearchStackParamList = {
+  Search: undefined;
+  UserProfile: { userId: string };
+};
+
 export type MainTabsParamList = {
   HomeTab: undefined;
   SwapsTab: undefined;
+  SearchTab: undefined;
   WalletTab: undefined;
   ProfileTab: undefined;
 };
@@ -73,6 +80,11 @@ export type WalletStackScreenProps<T extends keyof WalletStackParamList> = Compo
 
 export type ProfileStackScreenProps<T extends keyof ProfileStackParamList> = CompositeScreenProps<
   NativeStackScreenProps<ProfileStackParamList, T>,
+  BottomTabScreenProps<MainTabsParamList>
+>;
+
+export type SearchStackScreenProps<T extends keyof SearchStackParamList> = CompositeScreenProps<
+  NativeStackScreenProps<SearchStackParamList, T>,
   BottomTabScreenProps<MainTabsParamList>
 >;
 

@@ -1,15 +1,20 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { HomeScreen } from '../screens/tasks/HomeScreen';
 import { TaskDetailScreen } from '../screens/tasks/TaskDetailScreen';
 import { PostTaskScreen } from '../screens/tasks/PostTaskScreen';
+import { NotificationsScreen } from '../screens/notifications/NotificationsScreen';
 
 import { SwapsScreen } from '../screens/swaps/SwapsScreen';
 import { ActiveSwapScreen } from '../screens/swaps/ActiveSwapScreen';
 import { SubmitDeliverableScreen } from '../screens/swaps/SubmitDeliverableScreen';
+
+import { SearchScreen } from '../screens/search/SearchScreen';
+import { UserProfileScreen as SearchUserProfileScreen } from '../screens/search/UserProfileScreen';
 
 import { WalletScreen } from '../screens/wallet/WalletScreen';
 import { TopUpScreen } from '../screens/wallet/TopUpScreen';
@@ -23,6 +28,7 @@ import { colors } from '../theme';
 import type {
   HomeStackParamList,
   SwapsStackParamList,
+  SearchStackParamList,
   WalletStackParamList,
   ProfileStackParamList,
   MainTabsParamList,
@@ -37,6 +43,7 @@ const HomeStack: React.FC = () => (
     <HomeStackNav.Screen name="TaskDetail" component={TaskDetailScreen} />
     <HomeStackNav.Screen name="PostTask" component={PostTaskScreen} />
     <HomeStackNav.Screen name="UserProfile" component={UserProfileScreen as any} />
+    <HomeStackNav.Screen name="Notifications" component={NotificationsScreen} />
   </HomeStackNav.Navigator>
 );
 
@@ -49,6 +56,14 @@ const SwapsStack: React.FC = () => (
     <SwapsStackNav.Screen name="UserProfile" component={UserProfileScreen as any} />
     <SwapsStackNav.Screen name="Review" component={ReviewScreen as any} />
   </SwapsStackNav.Navigator>
+);
+
+const SearchStackNav = createNativeStackNavigator<SearchStackParamList>();
+const SearchStack: React.FC = () => (
+  <SearchStackNav.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+    <SearchStackNav.Screen name="Search" component={SearchScreen} />
+    <SearchStackNav.Screen name="UserProfile" component={SearchUserProfileScreen as any} />
+  </SearchStackNav.Navigator>
 );
 
 const WalletStackNav = createNativeStackNavigator<WalletStackParamList>();
@@ -88,15 +103,28 @@ export const MainTabs: React.FC = () => (
     <Tab.Screen
       name="HomeTab"
       component={HomeStack}
-      options={{
-        title: 'Home',
-        tabBarIcon: ({ focused, color }) => (
-          <Ionicons
-            name={focused ? 'home' : 'home-outline'}
-            size={26}
-            color={color}
-          />
-        ),
+      options={({ route }) => {
+        const routeName = getFocusedRouteNameFromRoute(route) ?? 'Home';
+        const hideTabBar = routeName === 'Notifications';
+        return {
+          title: 'Home',
+          tabBarStyle: hideTabBar
+            ? { display: 'none' }
+            : {
+                backgroundColor: colors.card,
+                borderTopColor: colors.border,
+                height: 78,
+                paddingTop: 8,
+                paddingBottom: 12,
+              },
+          tabBarIcon: ({ focused, color }) => (
+            <Ionicons
+              name={focused ? 'home' : 'home-outline'}
+              size={26}
+              color={color}
+            />
+          ),
+        };
       }}
     />
     <Tab.Screen
@@ -107,6 +135,20 @@ export const MainTabs: React.FC = () => (
         tabBarIcon: ({ focused, color }) => (
           <Ionicons
             name={focused ? 'swap-horizontal' : 'swap-horizontal-outline'}
+            size={26}
+            color={color}
+          />
+        ),
+      }}
+    />
+    <Tab.Screen
+      name="SearchTab"
+      component={SearchStack}
+      options={{
+        title: 'Discover',
+        tabBarIcon: ({ focused, color }) => (
+          <Ionicons
+            name={focused ? 'search' : 'search-outline'}
             size={26}
             color={color}
           />

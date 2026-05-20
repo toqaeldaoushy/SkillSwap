@@ -4,6 +4,7 @@ import { supabaseAdmin } from '../config/supabase';
 const SEEKER_SELECT = 'id, full_name, avatar_url, rating, is_verified';
 const SEEKER_DETAIL_SELECT = 'id, full_name, avatar_url, rating, review_count, is_verified';
 const CATEGORY_SELECT = 'id, name, icon, color';
+const PROVIDER_SELECT = 'id, full_name, avatar_url, rating, review_count, is_verified, skills_offered';
 
 export const createTask = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -321,6 +322,211 @@ export const deleteTask = async (req: Request, res: Response): Promise<void> => 
     }
 
     res.status(200).json({ message: 'Task deleted' });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Internal server error';
+    res.status(500).json({ error: message });
+  }
+};
+
+// ---------------------------------------------------------------------------
+// My Posted Tasks
+// ---------------------------------------------------------------------------
+
+export const getMyPostedTasks = async (req: Request, res: Response): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+
+    const { status, limit, offset } = req.query;
+    const limitNum = Math.min(Math.max(Number(limit) || 20, 1), 100);
+    const offsetNum = Math.max(Number(offset) || 0, 0);
+
+    let query = supabaseAdmin
+      .from('tasks')
+      .select(`*, category:categories(${CATEGORY_SELECT})`, { count: 'exact' })
+      .eq('seeker_id', req.user.id);
+
+    if (typeof status === 'string' && status.length > 0) {
+      query = query.eq('status', status);
+    }
+
+    query = query
+      .order('created_at', { ascending: false })
+      .range(offsetNum, offsetNum + limitNum - 1);
+
+    const { data: tasks, count, error } = await query;
+
+    if (error) {
+      res.status(400).json({ error: error.message });
+      return;
+    }
+
+    if (!tasks || tasks.length === 0) {
+      res.status(200).json({ tasks: [], total_count: 0 });
+      return;
+    }
+
+    // Fetch all swap rows for the returned tasks in one query
+    const taskIds = tasks.map((t) => t.id as string);
+
+    const { data: swapRows, error: swapError } = await supabaseAdmin
+      .from('swaps')
+      .select('task_id, status')
+      .in('task_id', taskIds);
+
+    if (swapError) {
+      res.status(400).json({ error: swapError.message });
+      return;
+    }
+
+    // Build per-task count lookup
+    const countsMap: Record<
+      string,
+      { pending_applications: number; accepted_count: number; completed_count: number }
+    > = {};
+
+    for (const row of swapRows ?? []) {
+      const tid = row.task_id as string;
+      if (!countsMap[tid]) {
+        countsMap[tid] = { pending_applications: 0, accepted_count: 0, completed_count: 0 };
+      }
+      if (row.status === 'pending') countsMap[tid].pending_applications += 1;
+      else if (row.status === 'accepted') countsMap[tid].accepted_count += 1;
+      else if (row.status === 'completed') countsMap[tid].completed_count += 1;
+    }
+
+    const enriched = tasks.map((task) => ({
+      ...task,
+      ...(countsMap[task.id as string] ?? {
+        pending_applications: 0,
+        accepted_count: 0,
+        completed_count: 0,
+      }),
+    }));
+
+    res.status(200).json({ tasks: enriched, total_count: count ?? 0 });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Internal server error';
+    res.status(500).json({ error: message });
+  }
+};
+
+// ---------------------------------------------------------------------------
+// Task Applications
+// ---------------------------------------------------------------------------
+
+export const getTaskApplications = async (req: Request, res: Response): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+
+    const { id } = req.params;
+
+    // Verify the task belongs to the current user
+    const { data: task, error: taskError } = await supabaseAdmin
+      .from('tasks')
+      .select('seeker_id')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (taskError) {
+      res.status(400).json({ error: taskError.message });
+      return;
+    }
+    if (!task) {
+      res.status(404).json({ error: 'Task not found' });
+      return;
+    }
+    if (task.seeker_id !== req.user.id) {
+      res.status(403).json({ error: 'You are not the owner of this task' });
+      return;
+    }
+
+    const { data: applications, error } = await supabaseAdmin
+      .from('swaps')
+      .select(`*, provider:profiles!swaps_provider_id_fkey(${PROVIDER_SELECT})`)
+      .eq('task_id', id)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      res.status(400).json({ error: error.message });
+      return;
+    }
+
+    res.status(200).json({ applications: applications ?? [] });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Internal server error';
+    res.status(500).json({ error: message });
+  }
+};
+
+// ---------------------------------------------------------------------------
+// Close Task
+// ---------------------------------------------------------------------------
+
+export const closeTask = async (req: Request, res: Response): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+
+    const { id } = req.params;
+
+    // Fetch task for ownership + status checks
+    const { data: existing, error: fetchError } = await supabaseAdmin
+      .from('tasks')
+      .select('seeker_id, status')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (fetchError) {
+      res.status(400).json({ error: fetchError.message });
+      return;
+    }
+    if (!existing) {
+      res.status(404).json({ error: 'Task not found' });
+      return;
+    }
+    if (existing.seeker_id !== req.user.id) {
+      res.status(403).json({ error: 'You are not the owner of this task' });
+      return;
+    }
+    if (existing.status !== 'open') {
+      res.status(400).json({ error: 'Only open tasks can be closed' });
+      return;
+    }
+
+    // Cancel all pending swaps for this task first
+    const { error: swapError } = await supabaseAdmin
+      .from('swaps')
+      .update({ status: 'cancelled' })
+      .eq('task_id', id)
+      .eq('status', 'pending');
+
+    if (swapError) {
+      res.status(400).json({ error: swapError.message });
+      return;
+    }
+
+    // Update task status to cancelled
+    const { data: updated, error: updateError } = await supabaseAdmin
+      .from('tasks')
+      .update({ status: 'cancelled' })
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (updateError) {
+      res.status(400).json({ error: updateError.message });
+      return;
+    }
+
+    res.status(200).json(updated);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Internal server error';
     res.status(500).json({ error: message });

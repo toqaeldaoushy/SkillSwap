@@ -1,14 +1,25 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { HomeStackNavigator } from './HomeStackNavigator';
 import { SwapsStackNavigator } from './SwapsStackNavigator';
 import { WalletStackNavigator } from './WalletStackNavigator';
 import { ProfileStackNavigator } from './ProfileStackNavigator';
+import { SearchScreen } from '../screens/search/SearchScreen';
+import { UserProfileScreen as SearchUserProfileScreen } from '../screens/search/UserProfileScreen';
 import { colors } from '../theme';
-import type { MainTabsParamList } from './types';
+import type { MainTabsParamList, SearchStackParamList } from './types';
 
 const Tab = createBottomTabNavigator<MainTabsParamList>();
+
+const SearchStackNav = createNativeStackNavigator<SearchStackParamList>();
+const SearchStackNavigator: React.FC = () => (
+  <SearchStackNav.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+    <SearchStackNav.Screen name="Search" component={SearchScreen} />
+    <SearchStackNav.Screen name="UserProfile" component={SearchUserProfileScreen as any} />
+  </SearchStackNav.Navigator>
+);
 
 export const MainTabsNavigator: React.FC = () => (
   <Tab.Navigator
@@ -48,6 +59,20 @@ export const MainTabsNavigator: React.FC = () => (
         tabBarIcon: ({ focused, color, size }) => (
           <Ionicons
             name={focused ? 'swap-horizontal' : 'swap-horizontal-outline'}
+            size={size}
+            color={color}
+          />
+        ),
+      }}
+    />
+    <Tab.Screen
+      name="SearchTab"
+      component={SearchStackNavigator}
+      options={{
+        title: 'Discover',
+        tabBarIcon: ({ focused, color, size }) => (
+          <Ionicons
+            name={focused ? 'search' : 'search-outline'}
             size={size}
             color={color}
           />

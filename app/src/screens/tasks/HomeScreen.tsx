@@ -38,9 +38,28 @@ export const HomeScreen: React.FC<HomeStackScreenProps<'Home'>> = ({ navigation 
     }
   }, [setProfile]);
 
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  const fetchUnreadCount = useCallback(async () => {
+    try {
+      const { data } = await api.get<{ unread_count?: number; notifications?: unknown[] }>(
+        '/api/notifications',
+        { params: { unread_only: 'true', limit: 1 } }
+      );
+      if (typeof data.unread_count === 'number') {
+        setUnreadCount(data.unread_count);
+      } else {
+        setUnreadCount(data.notifications?.length ?? 0);
+      }
+    } catch {
+      setUnreadCount(0);
+    }
+  }, []);
+
   useEffect(() => {
     fetchProfile();
-  }, [fetchProfile]);
+    fetchUnreadCount();
+  }, [fetchProfile, fetchUnreadCount]);
 
 const firstName = profile?.full_name?.split(' ')[0] 
   || user?.email?.split('@')[0] 
@@ -99,11 +118,16 @@ const firstName = profile?.full_name?.split(' ')[0]
       <View style={styles.header}>
         <Text style={styles.greeting}>Hello, {firstName}!</Text>
         <Pressable
-          onPress={() => {}}
+          onPress={() => navigation.navigate('Notifications')}
           hitSlop={8}
           style={styles.iconBtn}
         >
           <Ionicons name="notifications-outline" size={20} color={colors.textPrimary} />
+          {unreadCount > 0 ? (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{unreadCount > 99 ? '99+' : unreadCount}</Text>
+            </View>
+          ) : null}
         </Pressable>
       </View>
 
@@ -200,6 +224,25 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.card,
     ...shadow.card,
+  },
+  badge: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    backgroundColor: colors.urgent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: colors.card,
+  },
+  badgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '800',
   },
   creditWrap: {
     paddingHorizontal: spacing.lg,

@@ -6,6 +6,8 @@ import tasksRoutes from './routes/tasks';
 import swapsRoutes from './routes/swaps';
 import creditsRoutes from './routes/credits';
 import reviewsRoutes from './routes/reviews';
+import notificationsRoutes from './routes/notifications';
+import usersRoutes from './routes/users';
 
 dotenv.config();
 
@@ -23,6 +25,8 @@ app.use('/api/tasks', tasksRoutes);
 app.use('/api/swaps', swapsRoutes);
 app.use('/api/credits', creditsRoutes);
 app.use('/api/reviews', reviewsRoutes);
+app.use('/api/notifications', notificationsRoutes);
+app.use('/api/users', usersRoutes);
 
 const PORT = Number(process.env.PORT) || 3000;
 

@@ -1,0 +1,17 @@
+import { Router } from 'express';
+import {
+  getNotifications,
+  markAsRead,
+  markAllAsRead,
+  deleteNotification,
+} from '../controllers/notifications.controller';
+import { requireAuth } from '../middleware/auth';
+
+const router = Router();
+
+router.get('/', requireAuth, getNotifications);
+router.patch('/read-all', requireAuth, markAllAsRead);
+router.patch('/:id/read', requireAuth, markAsRead);
+router.delete('/:id', requireAuth, deleteNotification);
+
+export default router;

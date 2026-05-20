@@ -1,10 +1,18 @@
 import axios from 'axios';
+import Constants from 'expo-constants';
 import { useAuthStore } from '../store/authStore';
 
-const baseURL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000';
+const getApiUrl = () => {
+  const expoHost = Constants.expoConfig?.hostUri;
+  if (expoHost) {
+    const ip = expoHost.split(':')[0];
+    return `http://${ip}:3000`;
+  }
+  return process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000';
+};
 
 export const api = axios.create({
-  baseURL,
+  baseURL: getApiUrl(),
   timeout: 15_000,
 });
 
